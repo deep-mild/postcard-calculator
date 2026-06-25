@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>깜깜주 이득 계산기</title>
+    <style>
+        body { font-family: 'Malgun Gothic', sans-serif; padding: 20px; background-color: #f9f9f9; }
+        .container { max-width: 650px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h1 { text-align: center; margin-bottom: 25px; color: #333; }
+        .global-settings { margin-bottom: 20px; padding: 15px; background: #eef2f3; border-radius: 8px; }
+        .global-settings label { margin-right: 15px; display: inline-block; margin-bottom: 10px; font-weight: bold; }
+        .row { display: flex; align-items: center; padding: 10px; margin-bottom: 10px; border-radius: 5px; background: #fff; border: 1px solid #ddd; }
+        .row.profit { background-color: #d4edda; border-color: #c3e6cb; color: #155724; }
+        .row.loss { background-color: #f8d7da; border-color: #f5c6cb; color: #721c24; }
+        .row input[type="number"] { width: 60px; margin: 0 5px; padding: 5px; border: 1px solid #ccc; border-radius: 4px; }
+        .result-text { margin-left: auto; font-weight: bold; padding-right: 10px; }
+        .btn { padding: 8px 15px; cursor: pointer; border: none; border-radius: 5px; background: #007bff; color: white; margin-top: 10px; font-weight: bold; }
+        .btn:hover { background: #0056b3; }
+        .btn-add { background: #28a745; }
+        .btn-add:hover { background: #218838; }
+        .btn-remove { background: #dc3545; padding: 5px 10px; margin-left: 10px; border-radius: 3px; }
+        .btn-remove:hover { background: #c82333; }
+        .total-result { margin-top: 20px; padding: 15px; font-size: 1.2em; font-weight: bold; text-align: center; border-radius: 8px; border: 1px solid #ddd; }
+        .controls { display: flex; justify-content: space-between; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>깜깜주 이득 계산기</h1>
+    
+    <div class="global-settings">
+        <label>
+            길드 티어:
+            <select id="guildTier" onchange="calculate()">
+                <option value="0">길드x</option>
+                <option value="0.01">우드</option>
+                <option value="0.02">브론즈</option>
+                <option value="0.03">실버</option>
+                <option value="0.04">골드</option>
+                <option value="0.05">플레티넘</option>
+                <option value="0.06">마스터</option>
+                <option value="0.07">그랜드마스터</option>
+            </select>
+        </label>
+        
+        <label>
+            건물 레벨:
+            <select id="buildingLevel" onchange="calculate()">
+                <option value="0">0</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+            </select>
+        </label>
+        
+        <label style="cursor: pointer;">
+            <input type="checkbox" id="fameBonus" onchange="calculate()"> 유명세 적용
+        </label>
+    </div>
+
+    <div id="rowsContainer">
+        </div>
+
+    <div class="controls">
+        <button class="btn btn-add" onclick="addRow()">+ 입력칸 추가</button>
+        <button class="btn" onclick="saveData()">브라우저에 저장</button>
+    </div>
+
+    <div id="totalResult" class="total-result">
+        전체 결과: -
+    </div>
+</div>
+
+<script>
+    // 초기 로딩 시 저장된 데이터 불러오기, 없으면 1줄 추가
+    window.onload = function() {
+        loadData();
+        if(document.querySelectorAll('.row').length === 0) {
+            addRow();
+        }
+    };
+
+    function addRow(fameVal = 1, daysVal = 1, kkamVal = false) {
+        const container = document.getElementById('rowsContainer');
+        const row = document.createElement('div');
+        row.className = 'row';
+        
+        row.innerHTML = `
+            명성: <input type="number" class="fame" min="1" max="52" value="${fameVal}" oninput="calculate()">
+            일수: <input type="number" class="days" min="1" max="40" value="${daysVal}" oninput="calculate()">
+            <label style="margin-left:10px; cursor: pointer;">
+                <input type="checkbox" class="kkam43" ${kkamVal ? 'checked' : ''} onchange="calculate()"> 43깜
+            </label>
+            <span class="result-text">대기중</span>
+            <button class="btn btn-remove" onclick="removeRow(this)">X</button>
+        `;
+        container.appendChild(row);
+        calculate();
+    }
+
+    function removeRow(btn) {
+        btn.parentElement.remove();
+        calculate();
+    }
+
+    function calculate() {
+        // 길드가중치 계산
+        let guildWeight = 1;
+        guildWeight += parseFloat(document.getElementById('guildTier').value);
+        guildWeight += parseInt(document.getElementById('buildingLevel').value) * 0.025;
+        if (document.getElementById('fameBonus').checked) {
+            guildWeight += 0.03;
+        }
+
+        const rows = document.querySelectorAll('.row');
+        let totalScoreSum = 0;
+        const rowCount = rows.length;
+
+        rows.forEach(row => {
+            const fame = parseInt(row.querySelector('.fame').value) || 0;
+            const days = parseInt(row.querySelector('.days').value) || 0;
+            const isKkam = row.querySelector('.kkam43').checked;
+            const kkamWeight = isKkam ? 5 : 0;
+
+            // 수정된 수식: (210 + 깜가중치 + 명성 * 일수) * 길드가중치 / 420
+            const rowScore = (210 + kkamWeight + (fame * days)) * guildWeight / 420;
+            totalScoreSum += rowScore;
+
+            const resultText = row.querySelector('.result-text');
+            row.classList.remove('profit', 'loss');
+
+            // 1보다 크면 이득, 아니면 손해
+            if (rowScore > 1) {
+                resultText.textContent = "이득 (" + rowScore.toFixed(3) + ")";
+                row.classList.add('profit');
+            } else {
+                resultText.textContent = "손해 (" + rowScore.toFixed(3) + ")";
+                row.classList.add('loss');
+            }
+        });
+
+        // 전체 결과 계산 (각 점수의 합 / 입력칸 개수)
+        const totalResultDiv = document.getElementById('totalResult');
+        if (rowCount > 0) {
+            const totalAvg = totalScoreSum / rowCount;
+            
+            // 평균이 1보다 크면 이득, 작으면 손해
+            if (totalAvg > 1) {
+                totalResultDiv.textContent = "전체 결과: 이득 (평균: " + totalAvg.toFixed(3) + ")";
+                totalResultDiv.style.backgroundColor = "#d4edda";
+                totalResultDiv.style.color = "#155724";
+                totalResultDiv.style.borderColor = "#c3e6cb";
+            } else {
+                totalResultDiv.textContent = "전체 결과: 손해 (평균: " + totalAvg.toFixed(3) + ")";
+                totalResultDiv.style.backgroundColor = "#f8d7da";
+                totalResultDiv.style.color = "#721c24";
+                totalResultDiv.style.borderColor = "#f5c6cb";
+            }
+        } else {
+            totalResultDiv.textContent = "전체 결과: -";
+            totalResultDiv.style.backgroundColor = "#eef2f3";
+            totalResultDiv.style.color = "#333";
+            totalResultDiv.style.borderColor = "#ddd";
+        }
+    }
+
+    function saveData() {
+        const guildTier = document.getElementById('guildTier').value;
+        const buildingLevel = document.getElementById('buildingLevel').value;
+        const fameBonus = document.getElementById('fameBonus').checked;
+        
+        const rowData = [];
+        document.querySelectorAll('.row').forEach(row => {
+            rowData.push({
+                fame: row.querySelector('.fame').value,
+                days: row.querySelector('.days').value,
+                kkam: row.querySelector('.kkam43').checked
+            });
+        });
+
+        const dataToSave = {
+            guildTier, buildingLevel, fameBonus, rowData
+        };
+
+        localStorage.setItem('kkamkkamjuData', JSON.stringify(dataToSave));
+        alert("현재 내용이 브라우저에 저장되었습니다!");
+    }
+
+    function loadData() {
+        const saved = localStorage.getItem('kkamkkamjuData');
+        if (saved) {
+            const data = JSON.parse(saved);
+            document.getElementById('guildTier').value = data.guildTier;
+            document.getElementById('buildingLevel').value = data.buildingLevel;
+            document.getElementById('fameBonus').checked = data.fameBonus;
+
+            if (data.rowData && data.rowData.length > 0) {
+                data.rowData.forEach(item => {
+                    addRow(item.fame, item.days, item.kkam);
+                });
+            }
+        }
+    }
+</script>
+</body>
+</html>
